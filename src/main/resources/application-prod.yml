@@ -1,0 +1,79 @@
+server:
+  port: 8091
+
+spring:
+  application:
+    name: api-gateway-auth-service
+
+  datasource:
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
+    hibernate:
+      ddl-auto: validate
+
+  cloud:
+    gateway:
+      routes:
+        - id: user-service-client-api
+          uri: http://plasma-lms-user-service:8081  # Update with production service DNS if needed
+          predicates:
+            - Path=/lms/user/api/client-api/**
+          filters:
+            - RewritePath=/lms/user/api/client-api/(?<segment>.*), /api/service-api/${segment}
+            - AddRequestHeader=X-Gateway-Service, user-service
+
+        - id: course-service-client-api
+          uri: http://plasma-lms-course-service:8080  # Update with production service DNS if needed
+          predicates:
+            - Path=/lms/course/api/client-api/**
+          filters:
+            - RewritePath=/lms/course/api/client-api/(?<segment>.*), /api/service-api/${segment}
+            - AddRequestHeader=X-Gateway-Service, course-service
+
+        - id: course-service-static-files
+          uri: http://plasma-lms-course-service:8080
+          predicates:
+            - Path=/lms/course/static/**
+          filters:
+            - StripPrefix=3
+
+      httpclient:
+        connect-timeout: 10000
+        response-timeout: 60s
+
+aws:
+  secretsmanager:
+    region: us-west-2
+    secretName: plasma_lms_db_user_dev_password
+
+jwt:
+  secret: bXlfc2VjcmV0X2tleV9teV9zZWNyZXRfa2V5X3Byb2R1Y3Rpb25fdXNlX3N0cm9uZ2VyX2tleV8yNTZfYml0c19sb25n
+  issuer: https://auth.nucleusteq.com
+  access-token:
+    expiration: 300000  # 5 mins
+  refresh-token:
+    expiration: 604800000  # 7 days
+  service-token:
+    expiration: 3600000  # 1 hour
+
+gateway:
+  security:
+    enabled: true
+  secret:
+    value: your-super-secret-gateway-key-change-this-in-production
+
+logging:
+  level:
+    root: WARN  # Reduce logging level in prod
+    org.springframework.cloud.gateway: ERROR
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: never  # Avoid exposing internal info in prod

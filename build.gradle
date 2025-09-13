@@ -1,0 +1,115 @@
+plugins {
+    id 'java'
+    id 'org.springframework.boot' version '3.5.0'
+    id 'io.spring.dependency-management' version '1.1.7'
+    id 'checkstyle'
+    id 'jacoco'
+    id 'pmd'
+    id "org.owasp.dependencycheck" version "9.2.0"
+}
+jacoco {
+    toolVersion = "0.8.11"
+}
+group = 'com.nt.lms'
+version = '0.0.1-SNAPSHOT'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(17)
+    }
+}
+
+checkstyle {
+    toolVersion = '10.3' // or whatever version you prefer
+    configFile = file("config/checkstyle/checkstyle.xml")
+    configDirectory.set(file("config/checkstyle"))
+    ignoreFailures = false // Set to true if you don't want build to fail on violations
+    showViolations = true
+}
+
+pmd {
+    toolVersion = "6.55.0" // or latest version
+    ignoreFailures = false
+    consoleOutput = true
+    ruleSets = [] // disables built-in rulesets
+    ruleSetFiles = files("config/pmd/ruleset.xml") // custom rules
+}
+
+repositories {
+    mavenCentral()
+}
+ext {
+    set('springCloudVersion', "2025.0.0")
+}
+
+dependencies {
+    implementation 'org.springframework.boot:spring-boot-starter-actuator'
+    implementation 'org.springframework.boot:spring-boot-starter-security'
+    implementation 'org.springframework.boot:spring-boot-starter-webflux'
+    implementation 'org.springframework.cloud:spring-cloud-starter-gateway-server-webflux'
+    implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+
+    implementation 'io.jsonwebtoken:jjwt-api:0.11.5'
+    runtimeOnly 'io.jsonwebtoken:jjwt-impl:0.11.5'
+    runtimeOnly 'io.jsonwebtoken:jjwt-jackson:0.11.5'
+
+    runtimeOnly 'org.postgresql:postgresql'
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+
+    compileOnly 'org.projectlombok:lombok'
+    annotationProcessor 'org.projectlombok:lombok'
+
+	//aws
+	implementation 'software.amazon.awssdk:secretsmanager:2.25.20'
+	implementation 'software.amazon.awssdk:regions:2.25.20'
+	implementation 'com.fasterxml.jackson.core:jackson-databind:2.17.0'
+	implementation 'software.amazon.awssdk:s3:2.25.20'
+    implementation platform("software.amazon.awssdk:bom:2.25.60")
+    implementation "software.amazon.awssdk:sts"
+
+	testImplementation 'org.springframework.boot:spring-boot-starter-test'
+	testImplementation 'io.projectreactor:reactor-test'
+	testImplementation 'org.springframework.security:spring-security-test'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+
+}
+dependencyManagement {
+    imports {
+        mavenBom "org.springframework.cloud:spring-cloud-dependencies:${springCloudVersion}"
+    }
+}
+
+test {
+    useJUnitPlatform()
+    finalizedBy jacocoTestReport // report is always generated after tests run
+}
+jacocoTestReport {
+    dependsOn test // tests are required to run before generating the report
+    reports {
+        xml.required = true
+        html.required = true
+        csv.required = false
+    }
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+}
+
+tasks.named("pmdTest").configure {
+    enabled = false
+}
+
+tasks.named("checkstyleTest").configure {
+    enabled = false
+}
+
+dependencyCheck {
+    analyzers {
+        assemblyEnabled = false
+    }
+    nvd {
+        apiKey = project.findProperty("dependencyCheck.nvd.apiKey") ?: System.getenv("NVD_API_KEY")
+        delay = project.findProperty("dependencyCheck.nvd.delay")?.toInteger() ?: 8000
+    }
+}

@@ -1,0 +1,98 @@
+server:
+  port: 8091
+
+spring:
+  application:
+    name: api-gateway-auth-service
+
+  datasource:
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
+    hibernate:
+      ddl-auto: validate
+
+  cloud:
+    gateway:
+      routes:
+        - id: user-service-client-api
+          uri: http://plasma-lms-user-service:8081  # Update with development service DNS if needed
+          predicates:
+            - Path=/lms/user/api/client-api/**
+          filters:
+            - RewritePath=/lms/user/api/client-api/(?<segment>.*), /api/service-api/${segment}
+            - AddRequestHeader=X-Gateway-Service, user-service
+
+        - id: course-service-client-api
+          uri: http://plasma-lms-course-service:8080  # Update with development service DNS if needed
+          predicates:
+            - Path=/lms/course/api/client-api/**
+          filters:
+            - RewritePath=/lms/course/api/client-api/(?<segment>.*), /api/service-api/${segment}
+            - AddRequestHeader=X-Gateway-Service, course-service
+
+        - id: course-service-static-files
+          uri: http://plasma-lms-course-service:8080
+          predicates:
+            - Path=/lms/course/static/**
+          filters:
+            - StripPrefix=3
+      httpclient:
+        connect-timeout: 10000
+        response-timeout: 60s
+
+aws:
+  secretsmanager:
+    region: us-west-2
+    secretName: plasma_lms_db_user_dev_password
+
+jwt:
+  secret: bXlfc2VjcmV0X2tleV9teV9zZWNyZXRfa2V5X3Byb2R1Y3Rpb25fdXNlX3N0cm9uZ2VyX2tleV8yNTZfYml0c19sb25n
+  issuer: https://auth.nucleusteq.com
+  access-token:
+    expiration: 300000
+  refresh-token:
+    expiration: 604800000
+  service-token:
+    expiration: 3600000
+
+gateway:
+  security:
+    enabled: true
+  secret:
+    value: your-super-secret-gateway-key-change-this-in-production
+
+logging:
+  level:
+    root: INFO
+    org.springframework.cloud.gateway: INFO
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+
+# RSA Key
+private:
+  key: |
+    -----BEGIN PRIVATE KEY-----
+    MIICdAIBADANBgkqhkiG9w0BAQEFAASCAl4wggJaAgEAAoGAdnGl1fPM/dV4znQI
+    uRjHkiHiNk1b39LIs3MmAG6MKY57j1Cck0oPv14z9VQUcAY8s7l/UquH0nU+g5kA
+    R6KbN06eQV/OfrLwfvPi/CMgcCTO9b+4kFxXs8lGA8ivtrCmfsnhOxTTPEIFvcI2
+    CTAuszqKZka79u9ZXjtU7PMz45sCAwEAAQKBgCrBQXSm6gNi0JXtysxOBpRYiNjD
+    OfvkkbA9S6VyQkQp+64zEiIU5PRWY/kV3b7GcZkKx8wmwQOWcPd9/lzddJuTpeOQ
+    Hu1JhC19UQvULyc9UNIfF3VPuusu344m5eRt4vrqR2Xgq+hF78aHYq7YMLRbglRg
+    rpi5g505UHG7NqgJAkEA37fqifiFLAgKvVXgXdP31u5xIpiLqR6HEAEGUmwsT7kI
+    nshK+E+Y/i5ydXJQI/xat8JrzkXCpLtr2OJfP+XtzQJBAIeI7WGkWsM4lfWeEyH+
+    jUVWngBkwwjGMvhI7cQiMk5oamRWvJ9u0XD3IuFnZ1ZT3T+SmA+zZ77jbvBRjw6I
+    7wcCQDnZwkGJTU6UicpqEYnRzU37/K94iOzjowNlcHAR3ueCrpL4skJBuwtHkXuD
+    YuvbTs4j7WK6sVmNyZac+wp396UCQFpKKrGQdvJ0oNnme6J63IvjnxBuD8uplcz3
+    cIXnrhGz16SOb8vaXGZgDPmSFDJbXhn6w5g6ERQGmSI5gw7QxEMCQHUrBZqUUxEA
+    HbYuGdRDKHe3xbFhpA4WiY+Y1+F2zC3uBLMGCMcuiDoHHsarroVKNo50Te/2fJtS
+    qsOp8MkKVqs=
+    -----END PRIVATE KEY-----
